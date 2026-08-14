@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Runtime state and journals -- see RUNBOOK.md. Directories are kept via .gitkeep;
+# their generated contents are not committed.
+logs/*.jsonl
+logs/cron.log
+state/HALT
+state/paper_account.json
+state/.daily.lock
+data/prices/*.csv

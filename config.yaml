@@ -1,0 +1,14 @@
+# Model and strategy parameters. Any edit here changes config_hash (see
+# lib/config.py) -- update guardrails.json's expected_config_hash to match once
+# you've reviewed the change, or trading stays blocked. That friction is the point.
+
+model:
+  fast_window: 20
+  slow_window: 100
+  vol_lookback: 20
+  z_scale: 2.0
+  max_weight: 1.0
+  long_only: true
+
+paper:
+  starting_equity: 100000.0

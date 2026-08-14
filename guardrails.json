@@ -1,0 +1,18 @@
+{
+  "expected_config_hash": "29ce2fb99ab7",
+  "hard_failures": {
+    "max_signal_age_hours": 20,
+    "max_future_skew_minutes": 5,
+    "max_abs_weight": 1.0,
+    "max_price_drift_pct": 0.02,
+    "min_equity": 1000.0,
+    "max_orders_per_day": 3,
+    "min_weight_change": 0.005,
+    "min_order_notional": 50.0
+  },
+  "size_caps": {
+    "max_daily_weight_change": 0.2,
+    "max_order_notional": 5000.0,
+    "daily_turnover_budget": 10000.0
+  }
+}

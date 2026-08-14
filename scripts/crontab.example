@@ -1,0 +1,21 @@
+# Scheduled runner crontab. Adjust REPO_PATH and the hour for your server's
+# timezone -- cron uses the system clock, not exchange time.
+#
+# The holiday calendar gap (see RUNBOOK.md) means a market holiday still fires
+# this job; it just produces a stale signal that the freshness guardrail
+# rejects (exit 3), which is safe but noisy in the log.
+#
+# Install with: crontab scripts/crontab.example (after editing REPO_PATH below)
+
+REPO_PATH=/path/to/Agent-John
+
+# Refresh the price feed shortly after the close (16:00 ET -> adjust for server TZ).
+5 16 * * 1-5 cd $REPO_PATH && python3 scripts/fetch_prices.py --ticker SPY >> logs/cron.log 2>&1
+
+# Alert mode: compute and journal the order, send nothing. Run this for months
+# before trusting the journal.
+10 16 * * 1-5 cd $REPO_PATH && ./scripts/daily.sh SPY alert >> logs/cron.log 2>&1
+
+# Paper mode: once alert mode's journal looks right, switch the line above for
+# this one. PRICE must come from the same feed refreshed above.
+# 10 16 * * 1-5 cd $REPO_PATH && ./scripts/daily.sh SPY paper "$(python3 scripts/fetch_prices.py --ticker SPY --print-last-close)" >> logs/cron.log 2>&1
