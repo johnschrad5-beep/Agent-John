@@ -1,0 +1,5 @@
+numpy>=1.26
+scipy>=1.11
+yfinance>=0.2.40
+robin_stocks>=3.4.0
+pytest>=8.0
