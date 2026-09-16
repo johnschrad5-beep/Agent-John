@@ -18,8 +18,24 @@ from .types import (
 )
 
 
+def check_halt(order: OrderRequest, halt_reason: str | None) -> Decision | None:
+    """Rule 0: the kill switch overrides every rule below, stop-loss included.
+
+    `halt_reason` is supplied by the caller (see src.killswitch.read_halt) so
+    this package stays stateless and does no I/O of its own.
+    """
+    if halt_reason is None:
+        return None
+    return Decision(
+        verdict=Verdict.REJECTED,
+        rule="halt",
+        reason=f"kill switch engaged: {halt_reason}",
+        order=order,
+    )
+
+
 def check_stop_loss(order: OrderRequest) -> Decision | None:
-    """Rule 1: stop-loss overrides everything else, including hold and size cap."""
+    """Rule 1: stop-loss overrides everything below, including hold and size cap."""
     if order.is_stop_loss or order.action is Action.STOP:
         return Decision(
             verdict=Verdict.APPROVED,

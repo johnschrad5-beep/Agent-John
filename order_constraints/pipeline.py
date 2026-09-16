@@ -1,6 +1,7 @@
-"""Priority pipeline that gates a proposed order through all six rules.
+"""Priority pipeline that gates a proposed order through all seven rules.
 
 Priority order (each stage can short-circuit everything below it):
+    0. Halt             kill switch; overrides everything, stop-loss included
     1. Stop-loss        overrides everything below, including hold and size cap
     2. Re-entry lockout blocks new entries after a stop-out
     3. Minimum hold     blocks reductions only; adds and stops pass through
@@ -14,6 +15,7 @@ from __future__ import annotations
 from .rules import (
     apply_size_clamping,
     check_guardrails,
+    check_halt,
     check_minimum_hold,
     check_reentry_lockout,
     check_stop_loss,
@@ -26,7 +28,12 @@ def evaluate_order(
     account: AccountState,
     market: MarketState,
     config: ConstraintConfig,
+    halt_reason: str | None = None,
 ) -> Decision:
+    decision = check_halt(order, halt_reason)
+    if decision is not None:
+        return decision
+
     decision = check_stop_loss(order)
     if decision is not None:
         return decision

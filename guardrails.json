@@ -1,0 +1,5 @@
+{
+  "expected_config_hash": "850bb4df754e4e2430a83819dfdaacd5fbfcd3210f574e478ad3e8a622aae8b6",
+  "note": "Pins the effective risk configuration (see src/config.py:config_payload). Orders are blocked while this disagrees with the loaded config. Update deliberately, with scripts/pin_config.py --write, never automatically.",
+  "pinned_at": "2026-09-16T04:25:00.167833+00:00"
+}

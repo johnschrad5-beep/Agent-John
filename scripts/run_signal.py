@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.backtest import states_to_exposure  # noqa: E402
 from src.data import fetch_closes  # noqa: E402
+from src.provenance import is_dirty  # noqa: E402
 from src.regime_model import RegimeModel  # noqa: E402
 from src.state_store import SignalJournal  # noqa: E402
 
@@ -53,10 +54,17 @@ def main(argv=None) -> int:
         "price": last_close,
         "as_of": last_date,
     }
-    SignalJournal().append(record)
+    entry = SignalJournal().append(record)
 
     print(f"{args.ticker}: regime {last_state}/{args.states - 1}, target exposure {target_exposure:.2f} @ {last_close}")
     print("signal journaled to journal/signals.jsonl")
+    print(f"config_hash     : {entry['config_hash']}")
+    print(f"git_revision    : {entry['git_revision']}")
+    if is_dirty(entry["git_revision"]):
+        print(
+            "WARNING: working tree is dirty, so this signal is not reproducible from "
+            "the journal alone -- commit or stash your changes."
+        )
     return 0
 
 

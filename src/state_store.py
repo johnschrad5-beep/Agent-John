@@ -7,6 +7,15 @@ journal/ at the repo root):
     the current day's traded notional. Rewritten atomically on every update.
   * ``signals.jsonl``       - append-only log of every generated signal,
     one JSON object per line.
+  * ``orders.jsonl``        - append-only log of every order decision and every
+    submission attempt, one JSON object per line.
+
+Both journals are append-only: lines are never edited, reordered, or deleted,
+including to correct a bad record -- append a correction instead. Reconcile,
+rate limits and turnover budgets all read these files as a truthful, ordered
+record of what actually happened. Both stamp every record with `config_hash`
+and `git_revision` (see src/provenance.py) in the writer, so no caller can
+journal a record that isn't self-describing.
 
 This is intentionally simple (no DB) since the whole system is meant to be
 run standalone by cron, one process at a time.
@@ -22,8 +31,11 @@ from pathlib import Path
 
 from order_constraints import AccountState, PositionState
 
+from .provenance import provenance
+
 DEFAULT_STATE_PATH = Path("state/account_state.json")
 DEFAULT_JOURNAL_PATH = Path("journal/signals.jsonl")
+DEFAULT_ORDER_JOURNAL_PATH = Path("journal/orders.jsonl")
 
 
 def _now() -> datetime:
@@ -126,16 +138,24 @@ class StateStore:
         )
 
 
-class SignalJournal:
-    def __init__(self, path: Path = DEFAULT_JOURNAL_PATH):
+class _AppendOnlyJournal:
+    """One JSON object per line, appended and never rewritten."""
+
+    def __init__(self, path: Path):
         self.path = Path(path)
 
-    def append(self, record: dict, now: datetime | None = None) -> None:
+    def append(self, record: dict, now: datetime | None = None) -> dict:
+        """Appends `record`, stamped with a timestamp and its provenance.
+
+        Provenance is applied last so a record can never claim a config_hash or
+        git_revision other than the one actually in force at write time.
+        """
         now = now or _now()
-        entry = {"timestamp": _iso(now), **record}
+        entry = {"timestamp": _iso(now), **record, **provenance()}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path, "a") as f:
             f.write(json.dumps(entry, sort_keys=True) + "\n")
+        return entry
 
     def read_all(self) -> list[dict]:
         if not self.path.exists():
@@ -146,3 +166,59 @@ class SignalJournal:
     def latest(self) -> dict | None:
         entries = self.read_all()
         return entries[-1] if entries else None
+
+
+class SignalJournal(_AppendOnlyJournal):
+    def __init__(self, path: Path = DEFAULT_JOURNAL_PATH):
+        super().__init__(path)
+
+
+class OrderJournal(_AppendOnlyJournal):
+    """Every order decision, and the outcome of every submission attempt.
+
+    Two record shapes, distinguished by ``event``:
+
+      * ``decision``   - what the pipeline ruled on a candidate order, written
+        whether or not anything was submitted.
+      * ``submission`` - the outcome of a live submit: ``filed`` when the
+        broker accepted it, or ``unknown`` when the call raised, in which case
+        the order may or may not have landed and the system is halted.
+    """
+
+    def __init__(self, path: Path = DEFAULT_ORDER_JOURNAL_PATH):
+        super().__init__(path)
+
+    def record_decision(self, ticker, decision, side, mode, now=None) -> dict:
+        return self.append(
+            {
+                "event": "decision",
+                "ticker": ticker,
+                "mode": mode,
+                "side": side,
+                "action": decision.order.action.value,
+                "verdict": decision.verdict.value,
+                "rule": decision.rule,
+                "reason": decision.reason,
+                "quantity": decision.order.quantity,
+                "price": decision.order.price,
+                "notional": decision.order.notional,
+            },
+            now=now,
+        )
+
+    def record_submission(self, ticker, decision, side, outcome, response=None, error=None, now=None) -> dict:
+        return self.append(
+            {
+                "event": "submission",
+                "ticker": ticker,
+                "side": side,
+                "action": decision.order.action.value,
+                "outcome": outcome,
+                "quantity": decision.order.quantity,
+                "price": decision.order.price,
+                "notional": decision.order.notional,
+                "broker_response": response,
+                "error": error,
+            },
+            now=now,
+        )

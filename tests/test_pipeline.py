@@ -51,6 +51,42 @@ def make_order(**overrides) -> OrderRequest:
     return OrderRequest(**defaults)
 
 
+# --- Rule 0: the kill switch overrides everything ----------------------------
+
+
+def test_halt_rejects_an_otherwise_clean_order():
+    decision = evaluate_order(make_order(), make_account(), make_market(), make_config(), halt_reason="maintenance")
+    assert decision.verdict is Verdict.REJECTED
+    assert decision.rule == "halt"
+    assert "maintenance" in decision.reason
+
+
+def test_halt_overrides_even_a_stop_loss():
+    """HALT is the one thing a stop-loss does not bypass."""
+    order = make_order(action=Action.STOP, is_stop_loss=True)
+    decision = evaluate_order(order, make_account(), make_market(), make_config(), halt_reason="stood down")
+    assert decision.verdict is Verdict.REJECTED
+    assert decision.rule == "halt"
+
+
+def test_halt_leaves_the_order_unmodified():
+    order = make_order()
+    decision = evaluate_order(order, make_account(), make_market(), make_config(), halt_reason="x")
+    assert decision.order == order
+
+
+def test_no_halt_reason_falls_through():
+    decision = evaluate_order(make_order(), make_account(), make_market(), make_config(), halt_reason=None)
+    assert decision.rule != "halt"
+
+
+def test_halt_defaults_to_absent_for_existing_callers():
+    """evaluate_order's halt argument is optional, so rule 0 is opt-in for
+    library callers; src.execution.execute checks the real file itself."""
+    decision = evaluate_order(make_order(), make_account(), make_market(), make_config())
+    assert decision.rule != "halt"
+
+
 # --- Rule 1: stop-loss overrides everything ---------------------------------
 
 

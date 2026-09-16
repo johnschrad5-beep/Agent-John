@@ -6,3 +6,5 @@ state/*.json
 journal/*.jsonl
 *.pickle
 .tokens/
+state/HALT
+state/*.tmp
